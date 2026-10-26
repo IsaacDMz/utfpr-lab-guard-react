@@ -126,8 +126,8 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
               </label>
               <label className="subnetField">
                 Sub-rede IPv4 (CIDR)
-                <input value={form.subnet} onChange={(event) => { setForm({ ...form, subnet: event.target.value }); setSubnetError(''); }} onBlur={validateSubnetOnBlur} placeholder="192.168.50.0/24" aria-describedby="subnet-help subnet-error" />
-                <small id="subnet-help" className="fieldHelp">Informe o endereço da rede seguido de /prefixo. Exemplo: 192.168.50.0/24.</small>
+                <input value={form.subnet} onChange={(event) => { setForm({ ...form, subnet: event.target.value }); setSubnetError(''); }} onBlur={validateSubnetOnBlur} placeholder="192.168.50.1/24" aria-describedby="subnet-help subnet-error" />
+                <small id="subnet-help" className="fieldHelp">Informe um endereço IPv4 válido seguido de /prefixo. Exemplo: 192.168.50.1/24.</small>
                 {subnetError ? <span id="subnet-error" className="fieldError" role="alert">{subnetError}</span> : null}
               </label>
               <label className="statusField">
