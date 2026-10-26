@@ -1,9 +1,10 @@
 import { calculateMetrics, type DashboardSnapshot, type LabStatus } from '../domain/lab';
+import { validateIpv4NetworkCidr } from '../domain/ipv4Cidr';
 import type { LabRepository } from '../ports/labRepository';
 
 export interface CreateLabParams {
   name: string;
-  block: string;
+  blockId: string;
   subnet: string;
   status: LabStatus;
 }
@@ -25,17 +26,16 @@ export function createLabControlService(repository: LabRepository): LabControlSe
       return { labs, history, metrics: calculateMetrics(labs) };
     },
 
-    async createLab({ name, block, subnet, status }) {
+    async createLab({ name, blockId, subnet, status }) {
       const normalizedName = name.trim();
-      const normalizedBlock = block.trim();
+      const normalizedBlockId = blockId.trim();
       const normalizedSubnet = subnet.trim();
-      if (!normalizedName || !normalizedBlock || !normalizedSubnet) {
+      if (!normalizedName || !normalizedBlockId) {
         return { error: 'Preencha o nome, o bloco e a sub-rede do laboratório.' };
       }
-      if (!/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)\/(3[0-2]|[12]?\d)$/.test(normalizedSubnet)) {
-        return { error: 'Informe uma sub-rede válida no formato 192.168.0.0/24.' };
-      }
-      await repository.createLab({ name: normalizedName, block: normalizedBlock, subnet: normalizedSubnet, status });
+      const subnetValidation = validateIpv4NetworkCidr(normalizedSubnet);
+      if (subnetValidation.error) return { error: subnetValidation.error };
+      await repository.createLab({ name: normalizedName, blockId: normalizedBlockId, subnet: subnetValidation.normalized, status });
       const [labs, history] = await Promise.all([repository.listLabs(), repository.listHistory()]);
       return { snapshot: { labs, history, metrics: calculateMetrics(labs) } };
     },

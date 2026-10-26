@@ -36,7 +36,9 @@ export class ApiClient {
     const { body, skipRefresh, headers, ...init } = options;
     const response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,
-      credentials: 'include',
+      // The API authenticates with JWTs in the Authorization header, not cookies.
+      // Omitting credentials prevents unnecessary credentialed CORS requests.
+      credentials: 'omit',
       headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

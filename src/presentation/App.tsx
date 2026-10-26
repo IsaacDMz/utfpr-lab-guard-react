@@ -7,11 +7,20 @@ import { HistoryPanel } from './components/HistoryPanel';
 import { LabsPanel } from './components/LabsPanel';
 import { LoginScreen } from './components/LoginScreen';
 import { Sidebar } from './components/Sidebar';
+import { UsersPanel } from './components/UsersPanel';
+import { BlocksPanel } from './components/BlocksPanel';
 import type { Page } from './types';
 import './styles.css';
 
 const labControlService = createLabControlService(httpLabRepository);
 function errorMessage(error: unknown) { return error instanceof ApiError ? error.message : 'Não foi possível se comunicar com o servidor. Tente novamente.'; }
+function labErrorMessage(error: unknown) {
+  if (!(error instanceof ApiError)) return 'Não foi possível se comunicar com o servidor. Tente novamente.';
+  if (error.code === 'LAB_SUBNET_ALREADY_EXISTS') return 'Esta sub-rede já está sendo utilizada por outro laboratório.';
+  if (error.code === 'LAB_SUBNET_OVERLAP' || error.code === 'LAB_SUBNET_OVERLAPS') return 'Esta sub-rede se sobrepõe à sub-rede de outro laboratório.';
+  if (error.code === 'BLOCK_NOT_FOUND') return 'O bloco selecionado não existe mais. Escolha outro bloco.';
+  return error.message;
+}
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -38,9 +47,9 @@ export function App() {
     try { const result = await labControlService.toggleLab({ id, nextStatus }); if (result) setSnapshot(result); }
     catch (error) { setLoadError(errorMessage(error)); }
   }
-  async function createLab(params: { name: string; block: string; subnet: string; status: LabStatus }) {
+  async function createLab(params: { name: string; blockId: string; subnet: string; status: LabStatus }) {
     try { const result = await labControlService.createLab(params); if (result.snapshot) setSnapshot(result.snapshot); return result.error; }
-    catch (error) { return errorMessage(error); }
+    catch (error) { return labErrorMessage(error); }
   }
   async function logout() { await authService.logout(); setUser(null); }
 
@@ -48,11 +57,13 @@ export function App() {
   if (!user) return <LoginScreen onLogin={setUser} />;
   if (loadError && !snapshot) return <main className="content"><p className="formError" role="alert">{loadError}</p></main>;
   if (!snapshot) return <main className="content">Carregando...</main>;
-  return <div className="appShell"><Sidebar page={page} onPageChange={setPage} onLogout={logout} /><main className="content">
+  return <div className="appShell"><Sidebar page={page} onPageChange={setPage} onLogout={logout} canManageUsers={user.role === 'ADMIN'} canManageBlocks={user.role === 'ADMIN'} /><main className="content">
     <Header onLogout={logout} userName={user.name ?? user.username} />
     {loadError ? <p className="formError" role="alert">{loadError}</p> : null}
     {page === 'dashboard' ? <Dashboard metrics={snapshot.metrics} labs={snapshot.labs} /> : null}
     {page === 'labs' ? <LabsPanel labs={snapshot.labs} toggleLab={toggleLab} createLab={createLab} /> : null}
     {page === 'history' ? <HistoryPanel history={snapshot.history} /> : null}
+    {page === 'users' ? <UsersPanel currentUser={user} /> : null}
+    {page === 'blocks' ? <BlocksPanel /> : null}
   </main></div>;
 }

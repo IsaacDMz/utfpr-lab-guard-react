@@ -1,11 +1,11 @@
 import { apiClient, readTokens, type TokenPayload } from '../http/apiClient';
 
-export interface AuthUser { username: string; name?: string; }
+export interface AuthUser { id?: string; username: string; name?: string; email?: string; role?: string; }
 interface AuthPayload extends TokenPayload { user?: AuthUser; }
 
 export class AuthService {
-  async register(credentials: { username: string; password: string }) { await apiClient.request<void>('/auth/register', { method: 'POST', body: credentials }); }
-  async login(credentials: { username: string; password: string }): Promise<AuthUser> {
+  async register(credentials: { username: string; email: string; password: string }) { await apiClient.request<void>('/auth/register', { method: 'POST', body: credentials }); }
+  async login(credentials: { email: string; password: string }): Promise<AuthUser> {
     const payload = await apiClient.request<AuthPayload>('/auth/login', { method: 'POST', body: credentials });
     apiClient.setTokens(readTokens(payload));
     return payload.user ?? this.me();

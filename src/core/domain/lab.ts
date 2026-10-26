@@ -3,7 +3,14 @@ export type LabStatus = 'liberado' | 'bloqueado';
 export interface Lab {
   id: number;
   name: string;
-  block: string;
+  block: { id: string; name: string };
+  subnet: string;
+  status: LabStatus;
+}
+
+export interface CreateLabInput {
+  name: string;
+  blockId: string;
   subnet: string;
   status: LabStatus;
 }

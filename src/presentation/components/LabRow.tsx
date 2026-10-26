@@ -16,7 +16,7 @@ export function LabRow({ lab, toggleLab, compact }: LabRowProps) {
         <div className="labIdentity">
           <strong>{lab.name}</strong>
           <span>
-            {lab.block} · {lab.subnet}
+            {lab.block.name} · {lab.subnet}
           </span>
         </div>
         <span className={blocked ? 'status blocked' : 'status open'}>
@@ -30,7 +30,7 @@ export function LabRow({ lab, toggleLab, compact }: LabRowProps) {
     <div className="labRow labRowTable">
       <div className="labIdentity">
         <strong>{lab.name}</strong>
-        <span>{lab.block}</span>
+        <span>{lab.block.name}</span>
       </div>
 
       <div className="labSubnet">

@@ -1,1 +1,1 @@
-export type Page = 'dashboard' | 'labs' | 'history';
+export type Page = 'dashboard' | 'labs' | 'history' | 'users' | 'blocks';
