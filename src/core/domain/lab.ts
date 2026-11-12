@@ -1,5 +1,15 @@
 export type LabStatus = 'liberado' | 'bloqueado';
 
+export interface LabFirewallStatus {
+  labId: number;
+  subnet: string;
+  databaseStatus: LabStatus;
+  firewallStatus: LabStatus | 'desconhecido';
+  isSynchronized: boolean | null;
+  checkedAt: string;
+  error: { message: string; code: string } | null;
+}
+
 export interface Lab {
   id: number;
   name: string;

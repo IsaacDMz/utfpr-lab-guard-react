@@ -1,0 +1,13 @@
+.firewallIndicator {
+  display: inline-block;
+  margin-top: 5px;
+  border-radius: 999px;
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.neutral {
+  background: #f2efe7;
+  color: var(--muted);
+}

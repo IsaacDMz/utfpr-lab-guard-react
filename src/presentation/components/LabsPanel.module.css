@@ -25,3 +25,16 @@
   box-shadow: 0 0 0 4px #f2b60022;
   background: #fff;
 }
+
+.refreshFirewall {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.refreshFirewall:disabled {
+  cursor: default;
+  opacity: .65;
+}

@@ -1,14 +1,28 @@
 import { Lock, Unlock } from 'lucide-react';
-import type { Lab, LabStatus } from '@core';
+import type { Lab, LabFirewallStatus, LabStatus } from '@core';
+import styles from './LabRow.module.css';
 
 interface LabRowProps {
   lab: Lab;
   toggleLab?: (id: number, nextStatus: LabStatus) => void;
   compact?: boolean;
+  checkingFirewall?: boolean;
+  firewallStatus?: LabFirewallStatus | null;
 }
 
-export function LabRow({ lab, toggleLab, compact }: LabRowProps) {
+export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStatus }: LabRowProps) {
   const blocked = lab.status === 'bloqueado';
+  const verified = firewallStatus && !firewallStatus.error && firewallStatus.firewallStatus !== 'desconhecido';
+  const synchronized = verified && firewallStatus.isSynchronized === true;
+  const divergent = verified && firewallStatus.isSynchronized === false;
+  const checkLabel = checkingFirewall ? 'Verificando...' : synchronized ? 'Sincronizado' : divergent ? 'Divergente' : 'Não foi possível verificar';
+  const checkDate = firewallStatus ? new Date(firewallStatus.checkedAt) : null;
+  const checkDetails = [
+    `Status no sistema: ${firewallStatus?.databaseStatus ?? lab.status}`,
+    `Status no firewall: ${firewallStatus?.firewallStatus ?? 'desconhecido'}`,
+    checkDate && !Number.isNaN(checkDate.getTime()) ? `Última verificação: ${checkDate.toLocaleString('pt-BR')}` : '',
+    !checkingFirewall && !synchronized && !divergent ? 'Não foi possível consultar o firewall. Tente atualizar a verificação.' : '',
+  ].filter(Boolean).join('\n');
 
   if (compact) {
     return (
@@ -31,6 +45,11 @@ export function LabRow({ lab, toggleLab, compact }: LabRowProps) {
       <div className="labIdentity">
         <strong>{lab.name}</strong>
         <span>{lab.block.name}</span>
+        {checkingFirewall !== undefined ? (
+          <small className={`${styles.firewallIndicator} ${!checkingFirewall && synchronized ? 'open' : !checkingFirewall && divergent ? 'blocked' : styles.neutral}`} title={checkDetails} aria-label={`Firewall: ${checkLabel}`}>
+            {checkLabel}
+          </small>
+        ) : null}
       </div>
 
       <div className="labSubnet">

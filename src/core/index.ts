@@ -10,3 +10,4 @@ export * from './http/apiClient';
 export * from './services/labControlService';
 export * from './services/userService';
 export * from './services/blockService';
+export * from './services/labFirewallService';

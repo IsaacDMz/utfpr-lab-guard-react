@@ -1,12 +1,13 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Plus, Server, X } from 'lucide-react';
+import { Plus, RefreshCw, Server, X } from 'lucide-react';
 import { ApiError, blockService, httpLabRepository, type Block, type Lab, type LabStatus, validateIpv4NetworkCidr } from '@core';
 import { LabRow } from './LabRow';
+import { useLabFirewallStatus } from '../hooks/useLabFirewallStatus';
 import styles from './LabsPanel.module.css';
 
 interface LabsPanelProps {
   labs: Lab[];
-  toggleLab: (id: number, nextStatus: LabStatus) => void;
+  toggleLab: (id: number, nextStatus: LabStatus) => void | Promise<void>;
   createLab: (params: { name: string; blockId: string; subnet: string; status: LabStatus }) => Promise<string | undefined>;
 }
 
@@ -25,6 +26,8 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
   const [loadingLabs, setLoadingLabs] = useState(true);
   const [filterError, setFilterError] = useState('');
   const [blocksError, setBlocksError] = useState('');
+  const [listedBlockId, setListedBlockId] = useState('');
+  const firewall = useLabFirewallStatus(filteredLabs, !loadingLabs && !filterError && listedBlockId === selectedBlockId, selectedBlockId);
 
   useEffect(() => {
     let active = true;
@@ -47,13 +50,22 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
     setLoadingLabs(true);
     setFilterError('');
     httpLabRepository.listLabs(selectedBlockId || undefined)
-      .then((result) => { if (active) setFilteredLabs(result); })
+      .then((result) => { if (active) { setFilteredLabs(result); setListedBlockId(selectedBlockId); } })
       .catch((requestError: unknown) => {
         if (active) setFilterError(requestError instanceof ApiError ? requestError.message : 'Não foi possível se comunicar com o servidor. Tente novamente.');
       })
       .finally(() => { if (active) setLoadingLabs(false); });
     return () => { active = false; };
   }, [selectedBlockId, labs]);
+
+  async function toggleAndVerifyLab(id: number, nextStatus: LabStatus) {
+    try {
+      await toggleLab(id, nextStatus);
+    } finally {
+      // Recheck even an idempotent operation or an unsuccessful firewall change.
+      firewall.refreshLab(id);
+    }
+  }
 
   function closeForm() {
     setShowForm(false);
@@ -113,6 +125,9 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
           <option value="">Todos os blocos</option>
           {blocks.map((block) => <option key={block.id} value={block.id}>{block.name}</option>)}
         </select>
+        <button type="button" className={`secondaryButton ${styles.refreshFirewall}`} onClick={firewall.refresh} disabled={loadingLabs || !!filterError || firewall.checking || !filteredLabs.length}>
+          <RefreshCw size={14} /> Atualizar verificação
+        </button>
       </div>
       {blocksError ? <p className="formError" role="alert">{blocksError}</p> : null}
       {filterError ? <p className="formError" role="alert">{filterError}</p> : null}
@@ -128,7 +143,7 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
         <div className="labsList">
           {loadingLabs ? <p className="emptyState" role="status">Carregando...</p> : null}
           {!loadingLabs && !filterError ? filteredLabs.map((lab) => (
-            <LabRow key={lab.id} lab={lab} toggleLab={toggleLab} />
+            <LabRow key={lab.id} lab={lab} toggleLab={toggleAndVerifyLab} checkingFirewall={!firewall.getCheck(lab)} firewallStatus={firewall.getCheck(lab)?.result} />
           )) : null}
           {!loadingLabs && !filterError && !filteredLabs.length && selectedBlockId ? <p className="emptyState">Nenhum laboratório cadastrado neste bloco.</p> : null}
         </div>
