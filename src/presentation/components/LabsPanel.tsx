@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Plus, Server, X } from 'lucide-react';
-import { blockService, type Block, type Lab, type LabStatus, validateIpv4NetworkCidr } from '@core';
+import { ApiError, blockService, httpLabRepository, type Block, type Lab, type LabStatus, validateIpv4NetworkCidr } from '@core';
 import { LabRow } from './LabRow';
+import styles from './LabsPanel.module.css';
 
 interface LabsPanelProps {
   labs: Lab[];
@@ -19,17 +20,40 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [loadingBlocks, setLoadingBlocks] = useState(false);
   const [subnetError, setSubnetError] = useState('');
+  const [selectedBlockId, setSelectedBlockId] = useState('');
+  const [filteredLabs, setFilteredLabs] = useState<Lab[]>(labs);
+  const [loadingLabs, setLoadingLabs] = useState(true);
+  const [filterError, setFilterError] = useState('');
+  const [blocksError, setBlocksError] = useState('');
 
   useEffect(() => {
-    if (!showForm) return;
     let active = true;
     setLoadingBlocks(true);
+    setBlocksError('');
     blockService.listBlocks()
       .then((result) => { if (active) setBlocks(result); })
-      .catch(() => { if (active) setError('Não foi possível carregar os blocos. Tente novamente.'); })
+      .catch(() => {
+        if (!active) return;
+        const message = 'Não foi possível carregar os blocos. Tente novamente.';
+        setBlocksError(message);
+        if (showForm) setError(message);
+      })
       .finally(() => { if (active) setLoadingBlocks(false); });
     return () => { active = false; };
   }, [showForm]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingLabs(true);
+    setFilterError('');
+    httpLabRepository.listLabs(selectedBlockId || undefined)
+      .then((result) => { if (active) setFilteredLabs(result); })
+      .catch((requestError: unknown) => {
+        if (active) setFilterError(requestError instanceof ApiError ? requestError.message : 'Não foi possível se comunicar com o servidor. Tente novamente.');
+      })
+      .finally(() => { if (active) setLoadingLabs(false); });
+    return () => { active = false; };
+  }, [selectedBlockId, labs]);
 
   function closeForm() {
     setShowForm(false);
@@ -83,7 +107,17 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
         </div>
       </div>
 
-      <div className="labsTable">
+      <div className={styles.blockFilter}>
+        <label htmlFor="labs-block-filter">Bloco</label>
+        <select id="labs-block-filter" value={selectedBlockId} onChange={(event) => setSelectedBlockId(event.target.value)} disabled={loadingBlocks} aria-busy={loadingBlocks}>
+          <option value="">Todos os blocos</option>
+          {blocks.map((block) => <option key={block.id} value={block.id}>{block.name}</option>)}
+        </select>
+      </div>
+      {blocksError ? <p className="formError" role="alert">{blocksError}</p> : null}
+      {filterError ? <p className="formError" role="alert">{filterError}</p> : null}
+
+      <div className="labsTable" aria-busy={loadingLabs}>
         <div className="labsTableHeader" aria-hidden="true">
           <span>Laboratório</span>
           <span>Sub-rede</span>
@@ -92,9 +126,11 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
         </div>
 
         <div className="labsList">
-          {labs.map((lab) => (
+          {loadingLabs ? <p className="emptyState" role="status">Carregando...</p> : null}
+          {!loadingLabs && !filterError ? filteredLabs.map((lab) => (
             <LabRow key={lab.id} lab={lab} toggleLab={toggleLab} />
-          ))}
+          )) : null}
+          {!loadingLabs && !filterError && !filteredLabs.length && selectedBlockId ? <p className="emptyState">Nenhum laboratório cadastrado neste bloco.</p> : null}
         </div>
       </div>
 

@@ -1,0 +1,27 @@
+.blockFilter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.blockFilter select {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfaf7;
+  padding: 8px 12px;
+  color: #222;
+  font: inherit;
+  outline: none;
+}
+
+.blockFilter select:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 4px #f2b60022;
+  background: #fff;
+}
