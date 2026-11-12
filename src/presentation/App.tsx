@@ -61,7 +61,7 @@ export function App() {
     <Header onLogout={logout} userName={user.name ?? user.username} />
     {loadError ? <p className="formError" role="alert">{loadError}</p> : null}
     {page === 'dashboard' ? <Dashboard metrics={snapshot.metrics} labs={snapshot.labs} /> : null}
-    {page === 'labs' ? <LabsPanel labs={snapshot.labs} toggleLab={toggleLab} createLab={createLab} /> : null}
+    {page === 'labs' ? <LabsPanel labs={snapshot.labs} toggleLab={toggleLab} createLab={createLab} canReconcileFirewall={user.role === 'ADMIN' || user.role === 'PROFESSOR'} /> : null}
     {page === 'history' ? <HistoryPanel history={snapshot.history} /> : null}
     {page === 'users' ? <UsersPanel currentUser={user} /> : null}
     {page === 'blocks' ? <BlocksPanel /> : null}

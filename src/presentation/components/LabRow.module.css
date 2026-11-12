@@ -11,3 +11,28 @@
   background: #f2efe7;
   color: var(--muted);
 }
+
+.reconcileButton {
+  margin-left: 6px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.reconcileButton:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.reconcileMessage {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.successMessage {
+  color: var(--green);
+}
+
+.errorMessage {
+  color: var(--danger);
+}

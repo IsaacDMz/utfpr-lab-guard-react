@@ -9,11 +9,12 @@ interface LabsPanelProps {
   labs: Lab[];
   toggleLab: (id: number, nextStatus: LabStatus) => void | Promise<void>;
   createLab: (params: { name: string; blockId: string; subnet: string; status: LabStatus }) => Promise<string | undefined>;
+  canReconcileFirewall?: boolean;
 }
 
 const initialForm = { name: '', blockId: '', subnet: '', status: 'liberado' as LabStatus };
 
-export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
+export function LabsPanel({ labs, toggleLab, createLab, canReconcileFirewall = false }: LabsPanelProps) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState('');
@@ -143,7 +144,7 @@ export function LabsPanel({ labs, toggleLab, createLab }: LabsPanelProps) {
         <div className="labsList">
           {loadingLabs ? <p className="emptyState" role="status">Carregando...</p> : null}
           {!loadingLabs && !filterError ? filteredLabs.map((lab) => (
-            <LabRow key={lab.id} lab={lab} toggleLab={toggleAndVerifyLab} checkingFirewall={!firewall.getCheck(lab)} firewallStatus={firewall.getCheck(lab)?.result} />
+            <LabRow key={lab.id} lab={lab} toggleLab={toggleAndVerifyLab} checkingFirewall={!firewall.getCheck(lab)} firewallStatus={firewall.getCheck(lab)?.result} reconcileLab={canReconcileFirewall ? firewall.reconcileLab : undefined} />
           )) : null}
           {!loadingLabs && !filterError && !filteredLabs.length && selectedBlockId ? <p className="emptyState">Nenhum laboratório cadastrado neste bloco.</p> : null}
         </div>

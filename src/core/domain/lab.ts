@@ -10,6 +10,11 @@ export interface LabFirewallStatus {
   error: { message: string; code: string } | null;
 }
 
+export interface LabFirewallReconcileResult extends LabFirewallStatus {
+  success: boolean;
+  changeApplied: boolean | null;
+}
+
 export interface Lab {
   id: number;
   name: string;
