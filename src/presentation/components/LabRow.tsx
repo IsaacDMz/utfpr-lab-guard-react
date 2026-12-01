@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Lock, Unlock } from 'lucide-react';
+import { CircleCheck, CircleAlert, CircleHelp, LoaderCircle, Lock, Unlock, Pencil, Trash2 } from 'lucide-react';
 import type { Lab, LabFirewallStatus, LabStatus } from '@core';
 import styles from './LabRow.module.css';
+import { IconActionButton } from './IconActionButton';
 
 interface LabRowProps {
   lab: Lab;
@@ -44,7 +45,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
   const verified = firewallStatus && !firewallError && !firewallStatus.error && firewallStatus.firewallStatus !== 'desconhecido';
   const synchronized = verified && firewallStatus.isSynchronized === true;
   const divergent = verified && firewallStatus.isSynchronized === false;
-  const checkLabel = checkingFirewall ? 'Verificando...' : synchronized ? 'Sincronizado' : divergent ? 'Divergente' : 'Não foi possível verificar';
+  const checkLabel = checkingFirewall ? 'Verificando...' : synchronized ? 'Sincronizado' : divergent ? 'Divergente' : 'Desconhecido';
   const checkDate = firewallStatus ? new Date(firewallStatus.checkedAt) : null;
   const checkDetails = [
     `Status no sistema: ${firewallStatus?.databaseStatus ?? lab.status}`,
@@ -89,9 +90,11 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
     <div className="labRow labRowTable">
       <div className="labIdentity">
         <strong>{lab.name}</strong>
+        <div className={styles.metadata}>
         <span>{lab.block?.name ?? 'Sem bloco'}</span>
         {checkingFirewall !== undefined ? (
           <small className={`${styles.firewallIndicator} ${!checkingFirewall && synchronized ? 'open' : !checkingFirewall && divergent ? 'blocked' : styles.neutral}`} title={checkDetails} aria-label={`Firewall: ${checkLabel}`}>
+            {checkingFirewall ? <LoaderCircle size={12} aria-hidden="true" /> : synchronized ? <CircleCheck size={12} aria-hidden="true" /> : divergent ? <CircleAlert size={12} aria-hidden="true" /> : <CircleHelp size={12} aria-hidden="true" />}
             {checkLabel}
           </small>
         ) : null}
@@ -100,6 +103,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
             {reconciling ? 'Sincronizando...' : 'Sincronizar'}
           </button>
         ) : null}
+        </div>
         {firewallError ? <small className={styles.errorMessage} role="alert">{firewallError}</small> : null}
         {firewallStatus?.error ? <small className={styles.errorMessage} role="alert">Não foi possível verificar o firewall ({firewallStatus.error.code}).</small> : null}
         {reconcileMessage ? <small className={`${styles.reconcileMessage} ${reconcileMessage.success ? styles.successMessage : styles.errorMessage}`} role={reconcileMessage.success ? 'status' : 'alert'}>{reconcileMessage.message}</small> : null}
@@ -114,7 +118,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
         {blocked ? 'Bloqueado' : 'Liberado'}
       </span>
 
-      <div className="labActions">
+      <div className="labActions" role="group" aria-label={`Ações de ${lab.name}`}>
         {toggleLab ? (
           <button
             type="button"
@@ -131,8 +135,8 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
             {toggling ? 'Aplicando...' : blocked ? 'Liberar Internet' : 'Bloquear Internet'}
           </button>
         ) : null}
-        {editLab ? <button type="button" className="editButton" disabled={adminBusy || toggling || reconciling} onClick={() => editLab(lab)}>Editar</button> : null}
-        {deleteLab ? <button type="button" className="deleteButton" disabled={adminBusy || toggling || reconciling} onClick={() => deleteLab(lab)}>{deleting ? 'Excluindo...' : 'Excluir'}</button> : null}
+        {editLab ? <IconActionButton icon={Pencil} label={`Editar ${lab.name}`} disabled={adminBusy || toggling || reconciling} onClick={() => editLab(lab)} /> : null}
+        {deleteLab ? <IconActionButton icon={Trash2} label={`Excluir ${lab.name}`} variant="danger" loading={deleting} disabled={adminBusy || toggling || reconciling} onClick={() => deleteLab(lab)} /> : null}
       </div>
       {confirmReconcile && reconcileLab && toggleLab && !checkingFirewall && divergent ? createPortal(
         <div className="modalBackdrop" role="presentation" onMouseDown={() => setConfirmReconcile(false)}>

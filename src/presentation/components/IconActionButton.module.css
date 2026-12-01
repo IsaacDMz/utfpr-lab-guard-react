@@ -1,0 +1,31 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.default { background: #fbfaf7; color: #555; }
+.danger { background: #fffafa; color: #b23b3b; border-color: #f0dede; }
+.warning { background: #fffaf0; color: #856400; border-color: #eee3c5; }
+.default:hover:not(:disabled) { background: #f2efe7; border-color: #cfc5b2; }
+.danger:hover:not(:disabled) { background: #ffecec; border-color: #e5b8b8; }
+.warning:hover:not(:disabled) { background: var(--yellow-soft); border-color: var(--yellow); }
+.button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.button:disabled { cursor: default; opacity: .5; }
+.button[aria-busy="true"] { cursor: wait; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (pointer: coarse), (max-width: 620px) {
+  .button { width: 44px; height: 44px; flex-basis: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+  .spinner { animation: none; }
+}

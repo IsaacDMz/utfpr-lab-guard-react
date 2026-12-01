@@ -1,3 +1,5 @@
+import './AdminPanels.css';
+import { IconActionButton } from './IconActionButton';
 import { FormEvent, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { apiErrorMessage, blockService, type Block } from '@core';
@@ -54,7 +56,7 @@ export function BlocksPanel() {
     finally { setDeletingId(null); }
   }
 
-  return <section className="panel">
+  return <section className="panel adminPanel">
     <div className="sectionTitle">
       <div><p className="eyebrow">Administração</p><h2>Blocos</h2><p>Cadastre e organize os blocos disponíveis para os laboratórios.</p></div>
       <div className="panelActions"><button type="button" className="createLabButton" onClick={openCreate}><Plus size={18} /> Novo bloco</button></div>
@@ -64,8 +66,11 @@ export function BlocksPanel() {
     {loading ? <p className="emptyState">Carregando blocos...</p> : null}
     {!loading ? <div className="blocksList">
       {blocks.map((block) => <article className="blockRow" key={block.id}>
-        <div><strong>{block.name}</strong><span>Identificador: {block.id}</span></div>
-        <div className="blockActions"><button type="button" className="editButton" onClick={() => openEdit(block)}><Pencil size={16} /> Editar</button><button type="button" className="deleteButton" onClick={() => deleteBlock(block)} disabled={deletingId === block.id}>{deletingId === block.id ? 'Excluindo...' : <><Trash2 size={16} /> Excluir</>}</button></div>
+        <div className="blockIdentity"><strong>{block.name}</strong></div>
+        <div className="blockActions" role="group" aria-label={`Ações de ${block.name}`}>
+          <IconActionButton icon={Pencil} label={`Editar ${block.name}`} onClick={() => openEdit(block)} />
+          <IconActionButton icon={Trash2} label={`Excluir ${block.name}`} variant="danger" onClick={() => deleteBlock(block)} disabled={deletingId === block.id} loading={deletingId === block.id} />
+        </div>
       </article>)}
       {!blocks.length ? <p className="emptyState">Nenhum bloco cadastrado.</p> : null}
     </div> : null}

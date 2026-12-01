@@ -1,5 +1,7 @@
+import './AdminPanels.css';
+import { IconActionButton } from './IconActionButton';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Plus, RefreshCw, X } from 'lucide-react';
+import { Link2Off, Plus, RefreshCw, X } from 'lucide-react';
 import { apiErrorMessage, assignmentService, httpLabRepository, userService, type AssignmentResponse, type AssignmentFilter, type Lab, type SystemUser } from '@core';
 import styles from './LabsPanel.module.css';
 
@@ -81,34 +83,36 @@ export function AssignmentsPanel() {
     finally { busy.current = false; setRemovingId(null); }
   }
 
-  return <section className="panel">
+  return <section className="panel adminPanel">
     <div className="sectionTitle">
       <div><p className="eyebrow">Administração</p><h2>Professores por Laboratório</h2><p>Gerencie os vínculos e consulte as vinculações e remoções anteriores.</p></div>
       <button type="button" className="createLabButton" disabled={saving || !!removingId} onClick={() => { setForm({ teacherId: '', labId: '' }); setFormError(''); setShowForm(true); }}><Plus size={18} /> Vincular professor</button>
     </div>
     <div className={styles.blockFilter}>
-      <label htmlFor="assignment-teacher">Professor</label>
-      <select id="assignment-teacher" value={teacherId} onChange={(event) => setTeacherId(event.target.value)}><option value="">Todos os professores</option>{Array.from(teacherOptions, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-      <label htmlFor="assignment-lab">Laboratório</label>
-      <select id="assignment-lab" value={labId} onChange={(event) => setLabId(event.target.value)}><option value="">Todos os laboratórios</option>{Array.from(labOptions, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
-      <label htmlFor="assignment-status">Situação</label>
-      <select id="assignment-status" value={status} onChange={(event) => setStatus(event.target.value as AssignmentFilter['status'])}><option value="active">Ativos</option><option value="removed">Removidos</option><option value="all">Todos</option></select>
-      <button type="button" className="secondaryButton" disabled={loading} onClick={() => setRevision((value) => value + 1)}><RefreshCw size={14} /> Atualizar</button>
+      <div className={styles.filterField}><label htmlFor="assignment-teacher">Professor</label>
+      <select id="assignment-teacher" value={teacherId} onChange={(event) => setTeacherId(event.target.value)}><option value="">Todos os professores</option>{Array.from(teacherOptions, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>
+      <div className={styles.filterField}><label htmlFor="assignment-lab">Laboratório</label>
+      <select id="assignment-lab" value={labId} onChange={(event) => setLabId(event.target.value)}><option value="">Todos os laboratórios</option>{Array.from(labOptions, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>
+      <div className={styles.filterField}><label htmlFor="assignment-status">Situação</label>
+      <select id="assignment-status" value={status} onChange={(event) => setStatus(event.target.value as AssignmentFilter['status'])}><option value="active">Ativos</option><option value="removed">Removidos</option><option value="all">Todos</option></select></div>
+      <button type="button" className={`secondaryButton ${styles.refreshFirewall}`} disabled={loading} onClick={() => setRevision((value) => value + 1)}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
     </div>
     {notice ? <p className="formNotice" role="status">{notice}</p> : null}
     {error ? <p className="formError" role="alert">{error}</p> : null}
-    <div className="assignmentTable" aria-busy={loading}>
-      {loading ? <p className="emptyState" role="status">Carregando vínculos...</p> : !error ? <table>
+    <div className="assignmentTable" aria-busy={loading} tabIndex={0} role="region" aria-label="Vínculos entre professores e laboratórios">
+      {loading ? <p className="emptyState" role="status">Carregando vínculos...</p> : !error && assignments.length ? <table>
         <caption className="fieldHelp">Os nomes correspondem aos registros atuais. A situação indica a remoção do vínculo.</caption>
-        <thead><tr><th>Professor</th><th>Laboratório</th><th>Vinculação</th><th>Vinculado por</th><th>Situação</th><th>Remoção</th><th>Removido por</th><th>Ações</th></tr></thead>
+        <thead><tr><th scope="col">Professor</th><th scope="col">Laboratório</th><th scope="col">{status === 'active' ? 'Vinculado em' : 'Vinculação'}</th>{status === 'active' ? <th scope="col">Vinculado por</th> : null}<th scope="col">Situação</th>{status !== 'active' ? <th scope="col">Remoção</th> : null}<th scope="col" className="assignmentActionsHeading">Ações</th></tr></thead>
         <tbody>{assignments.map((assignment) => <tr key={assignment.id}>
-          <td>{assignment.teacher.username}</td><td>{assignment.lab.name}</td><td>{formatDate(assignment.assignedAt)}</td><td>{assignment.assignedBy.username}</td>
+          <td className="assignmentIdentity">{assignment.teacher.username}</td><td>{assignment.lab.name}</td>
+          <td><span className="assignmentDate">{formatDate(assignment.assignedAt)}</span>{status !== 'active' ? <span className="assignmentBy">Por: {assignment.assignedBy.username}</span> : null}</td>
+          {status === 'active' ? <td>{assignment.assignedBy.username}</td> : null}
           <td><span className={assignment.status === 'active' ? 'status open' : 'status blocked'}>{assignment.status === 'active' ? 'Ativo' : 'Removido'}</span></td>
-          <td>{formatDate(assignment.removedAt)}</td><td>{assignment.removedBy?.username ?? '—'}</td>
-          <td>{assignment.status === 'active' ? <button type="button" className="deleteButton" disabled={!!removingId || saving} onClick={() => removeAssignment(assignment)}>{removingId === assignment.id ? 'Removendo...' : 'Remover vínculo'}</button> : '—'}</td>
+          {status !== 'active' ? <td>{assignment.status === 'removed' ? <><span className="assignmentDate">{formatDate(assignment.removedAt)}</span><span className="assignmentBy">Por: {assignment.removedBy?.username ?? '—'}</span></> : <span className="assignmentBy">—</span>}</td> : null}
+          <td className="assignmentActions">{assignment.status === 'active' ? <IconActionButton icon={Link2Off} label="Remover vínculo" title={`Remover vínculo de ${assignment.teacher.username} com ${assignment.lab.name}`} variant="danger" disabled={!!removingId || saving} loading={removingId === assignment.id} onClick={() => removeAssignment(assignment)} /> : <span className="assignmentBy">—</span>}</td>
         </tr>)}</tbody>
       </table> : null}
-      {!loading && !error && !assignments.length ? <p className="emptyState">Nenhum vínculo encontrado para os filtros selecionados.</p> : null}
+      {!loading && !error && !assignments.length ? <div className="assignmentEmpty" role="status"><span className="assignmentEmptyIcon"><Link2Off size={24} aria-hidden="true" /></span><strong>{status === 'active' ? 'Nenhum vínculo ativo encontrado.' : status === 'removed' ? 'Nenhum vínculo removido encontrado.' : 'Nenhum vínculo encontrado.'}</strong><p>Revise os filtros selecionados para consultar outros vínculos.</p></div> : null}
     </div>
     {showForm ? <div className="modalBackdrop" role="presentation" onMouseDown={closeForm}>
       <form className="labForm" role="dialog" aria-modal="true" aria-labelledby="assignment-title" onSubmit={createAssignment} onMouseDown={(event) => event.stopPropagation()}>

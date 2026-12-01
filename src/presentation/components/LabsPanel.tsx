@@ -1,3 +1,4 @@
+import './AdminPanels.css';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, Server, X } from 'lucide-react';
 import { apiErrorMessage, blockService, httpLabRepository, type Block, type Lab, type LabStatus, validateIpv4NetworkCidr } from '@core';
@@ -139,7 +140,7 @@ export function LabsPanel({ labs, toggleLab, createLab, canReconcileFirewall = f
   }
 
   return (
-    <section className="panel">
+    <section className="panel adminPanel">
       <div className="sectionTitle">
         <div>
           <p className="eyebrow">Controle de acesso</p>
@@ -157,15 +158,15 @@ export function LabsPanel({ labs, toggleLab, createLab, canReconcileFirewall = f
         </div>
       </div>
 
-      <div className={styles.blockFilter}>
-        <label htmlFor="labs-block-filter">Bloco</label>
+      <div className={`${styles.blockFilter} ${styles.labFilters}`}>
+        <div className={styles.filterField}><label htmlFor="labs-block-filter">Bloco</label>
         <select id="labs-block-filter" value={selectedBlockId} onChange={(event) => setSelectedBlockId(event.target.value)} disabled={loadingBlocks} aria-busy={loadingBlocks}>
           <option value="">Todos os blocos</option>
           <option value="without-block">Sem bloco</option>
           {blocks.map((block) => <option key={block.id} value={block.id}>{block.name}</option>)}
-        </select>
+        </select></div>
         <button type="button" className={`secondaryButton ${styles.refreshFirewall}`} onClick={firewall.refresh} disabled={loadingLabs || !!filterError || firewall.checking || !filteredLabs.length}>
-          <RefreshCw size={14} /> Atualizar verificação
+          <RefreshCw size={16} aria-hidden="true" /> Atualizar verificação
         </button>
       </div>
       {notice ? <p className="formNotice" role="status">{notice}</p> : null}

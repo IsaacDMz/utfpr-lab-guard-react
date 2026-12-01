@@ -1,5 +1,7 @@
+import './AdminPanels.css';
+import { IconActionButton } from './IconActionButton';
 import { useEffect, useRef, useState } from 'react';
-import { ShieldCheck, UserRoundCheck, UsersRound } from 'lucide-react';
+import { ShieldCheck, ShieldPlus, Power, Trash2, UserRoundCheck, UsersRound } from 'lucide-react';
 import { apiErrorMessage, type AuthUser, type SystemUser, userService } from '@core';
 
 function formatDate(value: string) {
@@ -65,7 +67,7 @@ export function UsersPanel({ currentUser }: UsersPanelProps) {
     finally { deleting.current = false; setDeletingId(null); }
   }
 
-  return <section className="panel">
+  return <section className="panel adminPanel">
     <div className="sectionTitle">
       <div><p className="eyebrow">Administração</p><h2>Usuários</h2><p>Gerencie os níveis de acesso ao sistema.</p></div>
       <div className="titleIcon"><UsersRound size={22} /></div>
@@ -77,14 +79,16 @@ export function UsersPanel({ currentUser }: UsersPanelProps) {
       {users.map((user) => {
         const isCurrentUser = user.id === currentUser.id || (!currentUser.id && user.username === currentUser.username);
         return <article className="userRow" key={user.id}>
-        <div className="userIdentity"><div className="userAvatar"><UserRoundCheck size={19} /></div><div><strong>{user.username}</strong><span>{user.email}</span></div></div>
-        <div><span className="columnLabel">Perfil</span><span className={user.role === 'ADMIN' ? 'role admin' : 'role'}>{user.role === 'ADMIN' ? <ShieldCheck size={15} /> : null}{user.role}</span></div>
+        <div className="userIdentity"><div className="userAvatar"><UserRoundCheck size={19} aria-hidden="true" /></div><div className="userIdentityText"><strong>{user.username}</strong><span>{user.email}</span></div></div>
+        <div className="userDetails">
+        <div><span className="columnLabel">Perfil</span><span className={user.role === 'ADMIN' ? 'role admin' : 'role'}>{user.role === 'ADMIN' ? <ShieldCheck size={15} /> : null}{user.role === 'ADMIN' ? 'Administrador' : 'Professor'}</span></div>
         <div className="userState"><span className="columnLabel">Status</span><span className={user.isActive ? 'status open' : 'status blocked'}>{user.isActive ? 'Ativo' : 'Inativo'}</span></div>
         <div className="userDate"><span className="columnLabel">Cadastro</span>{formatDate(user.createdAt)}</div>
-        <div className="userActions">{isCurrentUser ? <span className="currentUser">Sua conta</span> : <>
-          {user.role === 'ADMIN' ? <span className="alreadyAdmin">Administrador</span> : <button type="button" className="promoteButton" onClick={() => promoteToAdmin(user)} disabled={!!promotingId || !!updatingStatusId || !!deletingId}>{promotingId === user.id ? 'Promovendo...' : 'Tornar admin'}</button>}
-          <button type="button" className={user.isActive ? 'deactivateButton' : 'activateButton'} onClick={() => updateActiveStatus(user)} disabled={!!promotingId || !!updatingStatusId || !!deletingId}>{updatingStatusId === user.id ? 'Salvando...' : user.isActive ? 'Desativar' : 'Ativar'}</button>
-          <button type="button" className="deleteButton" disabled={!!promotingId || !!updatingStatusId || !!deletingId} onClick={() => deleteUser(user)}>{deletingId === user.id ? 'Excluindo...' : 'Excluir'}</button>
+        </div>
+        <div className="userActions" role="group" aria-label={`Ações de ${user.username}`}>{isCurrentUser ? <span className="currentUser">Sua conta</span> : <>
+          <span className="userPromotionSlot">{user.role !== 'ADMIN' ? <IconActionButton icon={ShieldPlus} label={`Promover ${user.username} a administrador`} variant="warning" onClick={() => promoteToAdmin(user)} loading={promotingId === user.id} disabled={!!promotingId || !!updatingStatusId || !!deletingId} /> : null}</span>
+          <IconActionButton icon={Power} label={`${user.isActive ? 'Desativar' : 'Ativar'} ${user.username}`} variant={user.isActive ? 'default' : 'warning'} onClick={() => updateActiveStatus(user)} loading={updatingStatusId === user.id} disabled={!!promotingId || !!updatingStatusId || !!deletingId} />
+          <IconActionButton icon={Trash2} label={`Excluir ${user.username}`} variant="danger" onClick={() => deleteUser(user)} loading={deletingId === user.id} disabled={!!promotingId || !!updatingStatusId || !!deletingId} />
         </>}</div>
       </article>;
       })}
