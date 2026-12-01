@@ -1,7 +1,7 @@
-export interface ApiErrorBody { message?: string; code?: string; }
+export interface ApiErrorBody { message?: string; code?: string; details?: unknown; }
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code?: string, message = 'Não foi possível concluir a solicitação.') {
+  constructor(public readonly status: number, public readonly code?: string, message = 'Não foi possível concluir a solicitação.', public readonly details?: unknown) {
     super(message);
     this.name = 'ApiError';
   }
@@ -17,6 +17,7 @@ function tokenFromStorage(key: string): string | null {
 }
 
 export class ApiClient {
+  private refreshPending: Promise<boolean> | null = null;
   private accessToken = tokenFromStorage(accessTokenKey);
   private refreshToken = tokenFromStorage(refreshTokenKey);
 
@@ -46,12 +47,22 @@ export class ApiClient {
     const payload = await this.parseResponse(response);
     if (!response.ok) {
       const error = payload as ApiErrorBody;
-      throw new ApiError(response.status, error?.code, error?.message);
+      if ((response.status === 401 || (response.status === 403 && error?.code === 'ACCOUNT_INACTIVE')) && (!path.startsWith('/auth/') || path === '/auth/me')) {
+        this.clearTokens();
+        window.dispatchEvent(new CustomEvent('labguard:session-ended', { detail: error?.code }));
+      }
+      throw new ApiError(response.status, error?.code, error?.message, error?.details);
     }
     return payload as T;
   }
 
-  async refreshAccessToken(): Promise<boolean> {
+  refreshAccessToken(): Promise<boolean> {
+    if (!this.refreshToken) return Promise.resolve(false);
+    if (!this.refreshPending) this.refreshPending = this.performRefresh().finally(() => { this.refreshPending = null; });
+    return this.refreshPending;
+  }
+
+  private async performRefresh(): Promise<boolean> {
     try {
       const payload = await this.request<TokenPayload>('/auth/refresh', { method: 'POST', body: this.refreshToken ? { refreshToken: this.refreshToken } : undefined, skipRefresh: true });
       const tokens = readTokens(payload);

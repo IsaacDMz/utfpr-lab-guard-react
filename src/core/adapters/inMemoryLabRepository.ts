@@ -22,14 +22,14 @@ function cloneHistory(entry: HistoryEntry): HistoryEntry {
 }
 
 export const inMemoryLabRepository: LabRepository = {
-  async listLabs() {
-    return labsStore.map(cloneLab);
+  async listLabs(filter = {}) {
+    return labsStore.filter((lab) => filter.withoutBlock ? !lab.block : !filter.blockId || lab.block?.id === filter.blockId).map(cloneLab);
   },
 
   async createLab(lab: CreateLabInput) {
     const nextId = Math.max(0, ...labsStore.map((item) => item.id)) + 1;
     const names: Record<string, string> = { 'block-c': 'Bloco C', 'block-d': 'Bloco D', 'block-e': 'Bloco E' };
-    const newLab: Lab = { ...lab, id: nextId, block: { id: lab.blockId, name: names[lab.blockId] ?? 'Bloco' } };
+    const newLab: Lab = { name: lab.name, subnet: lab.subnet, status: lab.status, id: nextId, block: lab.blockId ? { id: lab.blockId, name: names[lab.blockId] ?? 'Bloco' } : null };
 
     labsStore.push(newLab);
     return cloneLab(newLab);
@@ -46,6 +46,17 @@ export const inMemoryLabRepository: LabRepository = {
     return cloneLab(labsStore[index]);
   },
 
+  async updateLab(id, input) {
+    const index = labsStore.findIndex((lab) => lab.id === id);
+    if (index < 0) throw new Error('Laboratório não encontrado.');
+    const { blockId, ...fields } = input;
+    labsStore[index] = { ...labsStore[index], ...fields, ...(blockId === undefined ? {} : { block: blockId ? { id: blockId, name: 'Bloco' } : null }) };
+    return cloneLab(labsStore[index]);
+  },
+  async deleteLab(id) {
+    const index = labsStore.findIndex((lab) => lab.id === id);
+    if (index >= 0) labsStore.splice(index, 1);
+  },
   async listHistory() {
     return historyStore.map(cloneHistory);
   },

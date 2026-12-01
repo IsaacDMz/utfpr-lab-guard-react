@@ -6,12 +6,11 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "Bundler",
-    "baseUrl": ".",
     "paths": {
-      "@core": ["src/core/index.ts"],
-      "@core/*": ["src/core/*"],
-      "@presentation": ["src/presentation/index.ts"],
-      "@presentation/*": ["src/presentation/*"]
+      "@core": ["./src/core/index.ts"],
+      "@core/*": ["./src/core/*"],
+      "@presentation": ["./src/presentation/index.ts"],
+      "@presentation/*": ["./src/presentation/*"]
     },
     "resolveJsonModule": true,
     "isolatedModules": true,

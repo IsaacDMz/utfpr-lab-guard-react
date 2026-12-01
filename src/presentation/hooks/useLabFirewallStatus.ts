@@ -1,24 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, labFirewallService, type Lab, type LabFirewallStatus } from '@core';
+import { ApiError, apiErrorMessage, labFirewallService, type Lab, type LabFirewallStatus } from '@core';
 
 type VisibleLab = Pick<Lab, 'id' | 'status' | 'subnet'> & { version: number };
 interface Check {
   key: string;
   result: LabFirewallStatus | null;
+  error?: string;
 }
 
 function checkKey(lab: VisibleLab, scope: string, revision: number) {
   return JSON.stringify([scope, revision, lab.id, lab.status, lab.subnet, lab.version]);
 }
 
-function reconcileErrorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 409) return 'A sincronização não pôde ser concluída porque existe uma operação em andamento ou a divergência persiste.';
-    if (error.status === 404) return 'Este laboratório não está mais disponível.';
-    if (error.status === 401) return 'Sua sessão expirou. Entre novamente para sincronizar o firewall.';
-    if (error.status === 403) return 'Você não tem permissão para sincronizar o firewall deste laboratório.';
-  }
-  return 'Não foi possível confirmar a sincronização com o firewall. Verifique a conexão e tente consultar o status novamente.';
+function diagnosticDetails(error: unknown, lab: Lab): LabFirewallStatus | null {
+  if (!(error instanceof ApiError) || !error.details || typeof error.details !== 'object') return null;
+  const value = error.details as Partial<LabFirewallStatus>;
+  if (value.labId !== lab.id || value.subnet !== lab.subnet || value.databaseStatus !== lab.status ||
+      !['liberado', 'bloqueado', 'desconhecido'].includes(value.firewallStatus ?? '') ||
+      (value.isSynchronized !== true && value.isSynchronized !== false && value.isSynchronized !== null) ||
+      typeof value.checkedAt !== 'string' ||
+      !(value.error === null || (typeof value.error === 'object' && value.error && typeof value.error.code === 'string' && typeof value.error.message === 'string'))) return null;
+  return value as LabFirewallStatus;
 }
 
 export function useLabFirewallStatus(labs: Lab[], enabled: boolean, scope: string) {
@@ -51,14 +53,15 @@ export function useLabFirewallStatus(labs: Lab[], enabled: boolean, scope: strin
         const key = checkKey(lab, scope, revision);
         if (cache.current[lab.id]?.key === key) continue;
         let result: LabFirewallStatus | null = null;
+        let errorMessage: string | undefined;
         try {
           const response = await labFirewallService.checkStatus(lab.id, controller.signal);
           if (response.labId === lab.id && response.subnet === lab.subnet && response.databaseStatus === lab.status) result = response;
-        } catch {
-          // Network/authentication/404 failures are informational, never synchronized.
+        } catch (error) {
+          errorMessage = apiErrorMessage(error);
         }
         if (controller.signal.aborted) return;
-        cache.current[lab.id] = { key, result };
+        cache.current[lab.id] = { key, result, error: errorMessage };
         setChecks({ ...cache.current });
       }
     }
@@ -81,13 +84,25 @@ export function useLabFirewallStatus(labs: Lab[], enabled: boolean, scope: strin
       const result = await labFirewallService.reconcile(lab.id);
       if (!isCurrent()) return null;
       if (result.success !== true || result.isSynchronized !== true || result.error || result.labId !== lab.id || result.subnet !== lab.subnet || result.databaseStatus !== lab.status || result.firewallStatus !== lab.status) {
-        return { success: false, message: reconcileErrorMessage(null) };
+        const message = 'Não foi possível confirmar a sincronização com o firewall.';
+        cache.current[lab.id] = { key: check.key, result: null, error: message };
+        setChecks({ ...cache.current });
+        return { success: false, message };
       }
       cache.current[lab.id] = { key: check.key, result };
       setChecks({ ...cache.current });
       return { success: true, message: 'Firewall sincronizado com sucesso.' };
     } catch (error) {
-      return isCurrent() ? { success: false, message: reconcileErrorMessage(error) } : null;
+      if (!isCurrent()) return null;
+      const details = error instanceof ApiError && error.details && typeof error.details === 'object'
+        ? error.details as { changeApplied?: unknown } : null;
+      const message = apiErrorMessage(error) + (details?.changeApplied === null
+        ? ' O resultado da aplicação é incerto. Consulte o estado antes de tentar novamente.'
+        : details?.changeApplied === true ? ' O comando foi aplicado, mas a sincronização não foi confirmada.' : '');
+      // Diagnostic observations from failed reconciliation are not proof of success.
+      cache.current[lab.id] = { key: check.key, result: diagnosticDetails(error, lab), error: message };
+      setChecks({ ...cache.current });
+      return { success: false, message };
     }
   }
 

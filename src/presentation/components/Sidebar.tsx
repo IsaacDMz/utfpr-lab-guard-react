@@ -14,6 +14,7 @@ export function Sidebar({ page, onPageChange, onLogout, canManageUsers, canManag
         <button className={page === 'labs' ? 'active' : ''} onClick={() => onPageChange('labs')}><Server size={18} /> Laboratórios</button>
         {canManageUsers ? <button className={page === 'users' ? 'active' : ''} onClick={() => onPageChange('users')}><UsersRound size={18} /> Usuários</button> : null}
         {canManageBlocks ? <button className={page === 'blocks' ? 'active' : ''} onClick={() => onPageChange('blocks')}><Building2 size={18} /> Blocos</button> : null}
+        {canManageUsers ? <button className={page === 'assignments' ? 'active' : ''} onClick={() => onPageChange('assignments')}><UsersRound size={18} /> Professores por Laboratório</button> : null}
         <button className={page === 'history' ? 'active' : ''} onClick={() => onPageChange('history')}><Clock size={18} /> Histórico</button>
       </nav>
       <button className="logout" onClick={onLogout}><LogOut size={18} /> Sair</button>

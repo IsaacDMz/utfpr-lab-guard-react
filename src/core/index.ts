@@ -11,3 +11,6 @@ export * from './services/labControlService';
 export * from './services/userService';
 export * from './services/blockService';
 export * from './services/labFirewallService';
+export * from './domain/assignment';
+export * from './services/assignmentService';
+export * from './http/errorMessage';

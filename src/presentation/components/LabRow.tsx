@@ -6,14 +6,21 @@ import styles from './LabRow.module.css';
 
 interface LabRowProps {
   lab: Lab;
-  toggleLab?: (id: number, nextStatus: LabStatus) => void;
+  toggleLab?: (id: number, nextStatus: LabStatus) => void | Promise<void>;
+  editLab?: (lab: Lab) => void;
+  deleteLab?: (lab: Lab) => void;
+  deleting?: boolean;
+  adminBusy?: boolean;
+  firewallError?: string;
   compact?: boolean;
   checkingFirewall?: boolean;
   firewallStatus?: LabFirewallStatus | null;
   reconcileLab?: (lab: Lab) => Promise<{ success: boolean; message: string } | null>;
 }
 
-export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStatus, reconcileLab }: LabRowProps) {
+export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStatus, reconcileLab, firewallError, editLab, deleteLab, deleting, adminBusy }: LabRowProps) {
+  const [toggling, setToggling] = useState(false);
+  const togglingRef = useRef(false);
   const [confirmReconcile, setConfirmReconcile] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [reconcileMessage, setReconcileMessage] = useState<{ success: boolean; message: string } | null>(null);
@@ -34,7 +41,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [confirmReconcile]);
   const blocked = lab.status === 'bloqueado';
-  const verified = firewallStatus && !firewallStatus.error && firewallStatus.firewallStatus !== 'desconhecido';
+  const verified = firewallStatus && !firewallError && !firewallStatus.error && firewallStatus.firewallStatus !== 'desconhecido';
   const synchronized = verified && firewallStatus.isSynchronized === true;
   const divergent = verified && firewallStatus.isSynchronized === false;
   const checkLabel = checkingFirewall ? 'Verificando...' : synchronized ? 'Sincronizado' : divergent ? 'Divergente' : 'Não foi possível verificar';
@@ -47,7 +54,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
   ].filter(Boolean).join('\n');
 
   async function handleReconcile() {
-    if (running.current || !confirmReconcile || !reconcileLab || !toggleLab || checkingFirewall || !divergent) return;
+    if (running.current || togglingRef.current || adminBusy || !confirmReconcile || !reconcileLab || !toggleLab || checkingFirewall || !divergent) return;
     running.current = true;
     const startedIn = current.current;
     setConfirmReconcile(false);
@@ -68,7 +75,7 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
         <div className="labIdentity">
           <strong>{lab.name}</strong>
           <span>
-            {lab.block.name} · {lab.subnet}
+            {lab.block?.name ?? 'Sem bloco'} · {lab.subnet}
           </span>
         </div>
         <span className={blocked ? 'status blocked' : 'status open'}>
@@ -82,17 +89,19 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
     <div className="labRow labRowTable">
       <div className="labIdentity">
         <strong>{lab.name}</strong>
-        <span>{lab.block.name}</span>
+        <span>{lab.block?.name ?? 'Sem bloco'}</span>
         {checkingFirewall !== undefined ? (
           <small className={`${styles.firewallIndicator} ${!checkingFirewall && synchronized ? 'open' : !checkingFirewall && divergent ? 'blocked' : styles.neutral}`} title={checkDetails} aria-label={`Firewall: ${checkLabel}`}>
             {checkLabel}
           </small>
         ) : null}
         {reconcileLab && toggleLab && (reconciling || (!checkingFirewall && divergent)) ? (
-          <button type="button" className={`secondaryButton ${styles.reconcileButton}`} disabled={reconciling} onClick={() => { setReconcileMessage(null); setConfirmReconcile(true); }}>
+          <button type="button" className={`secondaryButton ${styles.reconcileButton}`} disabled={reconciling || toggling || adminBusy} onClick={() => { setReconcileMessage(null); setConfirmReconcile(true); }}>
             {reconciling ? 'Sincronizando...' : 'Sincronizar'}
           </button>
         ) : null}
+        {firewallError ? <small className={styles.errorMessage} role="alert">{firewallError}</small> : null}
+        {firewallStatus?.error ? <small className={styles.errorMessage} role="alert">Não foi possível verificar o firewall ({firewallStatus.error.code}).</small> : null}
         {reconcileMessage ? <small className={`${styles.reconcileMessage} ${reconcileMessage.success ? styles.successMessage : styles.errorMessage}`} role={reconcileMessage.success ? 'status' : 'alert'}>{reconcileMessage.message}</small> : null}
       </div>
 
@@ -110,12 +119,20 @@ export function LabRow({ lab, toggleLab, compact, checkingFirewall, firewallStat
           <button
             type="button"
             className={blocked ? 'allow' : 'block'}
-            onClick={() => toggleLab(lab.id, blocked ? 'liberado' : 'bloqueado')}
+            disabled={toggling || reconciling || deleting}
+            onClick={async () => {
+              if (togglingRef.current) return;
+              togglingRef.current = true; setToggling(true);
+              try { await toggleLab(lab.id, blocked ? 'liberado' : 'bloqueado'); }
+              finally { togglingRef.current = false; setToggling(false); }
+            }}
           >
             {blocked ? <Unlock size={16} /> : <Lock size={16} />}
-            {blocked ? 'Liberar Internet' : 'Bloquear Internet'}
+            {toggling ? 'Aplicando...' : blocked ? 'Liberar Internet' : 'Bloquear Internet'}
           </button>
         ) : null}
+        {editLab ? <button type="button" className="editButton" disabled={adminBusy || toggling || reconciling} onClick={() => editLab(lab)}>Editar</button> : null}
+        {deleteLab ? <button type="button" className="deleteButton" disabled={adminBusy || toggling || reconciling} onClick={() => deleteLab(lab)}>{deleting ? 'Excluindo...' : 'Excluir'}</button> : null}
       </div>
       {confirmReconcile && reconcileLab && toggleLab && !checkingFirewall && divergent ? createPortal(
         <div className="modalBackdrop" role="presentation" onMouseDown={() => setConfirmReconcile(false)}>

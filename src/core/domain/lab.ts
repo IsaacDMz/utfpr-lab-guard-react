@@ -18,17 +18,25 @@ export interface LabFirewallReconcileResult extends LabFirewallStatus {
 export interface Lab {
   id: number;
   name: string;
-  block: { id: string; name: string };
+  block: { id: string; name: string } | null;
   subnet: string;
   status: LabStatus;
 }
 
 export interface CreateLabInput {
   name: string;
-  blockId: string;
+  blockId?: string | null;
   subnet: string;
   status: LabStatus;
 }
+
+export interface UpdateLabInput {
+  name?: string;
+  subnet?: string;
+  blockId?: string | null;
+}
+
+export type LabFilter = { blockId?: string; withoutBlock?: false } | { withoutBlock: true; blockId?: never };
 
 export interface HistoryEntry {
   user: string;
