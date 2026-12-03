@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link2Off, Plus, RefreshCw, X } from 'lucide-react';
 import { apiErrorMessage, assignmentService, httpLabRepository, userService, type AssignmentResponse, type AssignmentFilter, type Lab, type SystemUser } from '@core';
 import styles from './LabsPanel.module.css';
+import confirmationStyles from './AssignmentsPanel.module.css';
 
 function formatDate(value: string | null) {
   if (!value) return '—';
@@ -28,7 +29,22 @@ export function AssignmentsPanel() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [assignmentToRemove, setAssignmentToRemove] = useState<AssignmentResponse | null>(null);
+  const confirmationRef = useRef<HTMLDialogElement>(null);
+  const cancelRemovalRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
+
+  useEffect(() => {
+    const dialog = confirmationRef.current;
+    if (assignmentToRemove && dialog && !dialog.open) {
+      dialog.showModal();
+      cancelRemovalRef.current?.focus();
+    } else if (!assignmentToRemove && dialog?.open) {
+      dialog.close();
+      if (document.activeElement === document.body) headingRef.current?.focus();
+    }
+  }, [assignmentToRemove]);
 
   useEffect(() => {
     let active = true;
@@ -74,18 +90,23 @@ export function AssignmentsPanel() {
   }
 
   async function removeAssignment(assignment: AssignmentResponse) {
-    if (busy.current || !window.confirm('Tem certeza de que deseja remover o vínculo deste professor com o laboratório?')) return;
+    if (busy.current) return;
     busy.current = true; setRemovingId(assignment.id); setError(''); setNotice('');
     try {
       await assignmentService.remove(assignment.id);
+      confirmationRef.current?.close();
+      // The removed row may disappear on refresh; restore focus to a stable heading.
+      headingRef.current?.focus();
       setRevision((value) => value + 1); setNotice('Vínculo removido com sucesso.');
     } catch (requestError) { setError(apiErrorMessage(requestError)); }
-    finally { busy.current = false; setRemovingId(null); }
+    finally { busy.current = false; setRemovingId(null); setAssignmentToRemove(null); }
   }
+
+  function closeConfirmation() { if (!busy.current) setAssignmentToRemove(null); }
 
   return <section className="panel adminPanel">
     <div className="sectionTitle">
-      <div><p className="eyebrow">Administração</p><h2>Professores por Laboratório</h2><p>Gerencie os vínculos e consulte as vinculações e remoções anteriores.</p></div>
+      <div><p className="eyebrow">Administração</p><h2 ref={headingRef} tabIndex={-1}>Professores por Laboratório</h2><p>Gerencie os vínculos e consulte as vinculações e remoções anteriores.</p></div>
       <button type="button" className="createLabButton" disabled={saving || !!removingId} onClick={() => { setForm({ teacherId: '', labId: '' }); setFormError(''); setShowForm(true); }}><Plus size={18} /> Vincular professor</button>
     </div>
     <div className={styles.blockFilter}>
@@ -109,11 +130,25 @@ export function AssignmentsPanel() {
           {status === 'active' ? <td>{assignment.assignedBy.username}</td> : null}
           <td><span className={assignment.status === 'active' ? 'status open' : 'status blocked'}>{assignment.status === 'active' ? 'Ativo' : 'Removido'}</span></td>
           {status !== 'active' ? <td>{assignment.status === 'removed' ? <><span className="assignmentDate">{formatDate(assignment.removedAt)}</span><span className="assignmentBy">Por: {assignment.removedBy?.username ?? '—'}</span></> : <span className="assignmentBy">—</span>}</td> : null}
-          <td className="assignmentActions">{assignment.status === 'active' ? <IconActionButton icon={Link2Off} label="Remover vínculo" title={`Remover vínculo de ${assignment.teacher.username} com ${assignment.lab.name}`} variant="danger" disabled={!!removingId || saving} loading={removingId === assignment.id} onClick={() => removeAssignment(assignment)} /> : <span className="assignmentBy">—</span>}</td>
+          <td className="assignmentActions">{assignment.status === 'active' ? <IconActionButton icon={Link2Off} label="Remover vínculo" title={`Remover vínculo de ${assignment.teacher.username} com ${assignment.lab.name}`} variant="danger" disabled={!!removingId || saving} loading={removingId === assignment.id} onClick={() => { if (!busy.current) setAssignmentToRemove(assignment); }} /> : <span className="assignmentBy">—</span>}</td>
         </tr>)}</tbody>
       </table> : null}
       {!loading && !error && !assignments.length ? <div className="assignmentEmpty" role="status"><span className="assignmentEmptyIcon"><Link2Off size={24} aria-hidden="true" /></span><strong>{status === 'active' ? 'Nenhum vínculo ativo encontrado.' : status === 'removed' ? 'Nenhum vínculo removido encontrado.' : 'Nenhum vínculo encontrado.'}</strong><p>Revise os filtros selecionados para consultar outros vínculos.</p></div> : null}
     </div>
+    <dialog ref={confirmationRef} className={`labForm ${confirmationStyles.confirmation}`} aria-labelledby="remove-assignment-title" aria-describedby="remove-assignment-description" aria-busy={!!removingId}
+      onCancel={(event) => { event.preventDefault(); closeConfirmation(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) closeConfirmation(); }}>
+      <div onClick={(event) => event.stopPropagation()}>
+        <div className="formHeading">
+          <div><h3 id="remove-assignment-title">Remover vínculo</h3><p id="remove-assignment-description">Tem certeza de que deseja remover o vínculo deste professor com o laboratório?</p></div>
+          <button type="button" className="closeButton" disabled={!!removingId} onClick={closeConfirmation} aria-label="Fechar confirmação"><X size={20} aria-hidden="true" /></button>
+        </div>
+        <div className="formActions">
+          <button ref={cancelRemovalRef} autoFocus type="button" className="secondaryButton" disabled={!!removingId} onClick={closeConfirmation}>Cancelar</button>
+          <button type="button" className={`deleteButton ${confirmationStyles.removeButton}`} disabled={!!removingId} onClick={() => { if (assignmentToRemove) void removeAssignment(assignmentToRemove); }}>{removingId ? 'Removendo...' : 'Remover vínculo'}</button>
+        </div>
+      </div>
+    </dialog>
     {showForm ? <div className="modalBackdrop" role="presentation" onMouseDown={closeForm}>
       <form className="labForm" role="dialog" aria-modal="true" aria-labelledby="assignment-title" onSubmit={createAssignment} onMouseDown={(event) => event.stopPropagation()}>
         <div className="formHeading"><div><p className="eyebrow">Administração</p><h3 id="assignment-title">Vincular professor</h3></div><button type="button" className="closeButton" disabled={saving} onClick={closeForm} aria-label="Fechar formulário"><X size={20} /></button></div>
